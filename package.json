@@ -1,0 +1,14 @@
+{
+  "name": "xray-mirror",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static X-Ray Mirror educational anatomy app",
+  "scripts": {
+    "dev": "serve -s . -l 4173",
+    "start": "serve -s . -l 4173",
+    "build": "echo static-site-no-build"
+  },
+  "devDependencies": {
+    "serve": "14.2.4"
+  }
+}
