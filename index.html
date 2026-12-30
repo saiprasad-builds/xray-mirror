@@ -1,0 +1,141 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X-ray mirror advanced</title>
+<style>
+body{margin:0;background:#000;color:#eee;font:13px system-ui,sans-serif;text-align:center}
+#stage{position:relative;max-width:1100px;margin:auto;aspect-ratio:4/3;overflow:hidden}
+#stage>video,#stage>canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+.u{position:absolute;right:3%;width:44px;background:#fff3;border:1px solid #fff8;border-radius:4px;display:grid;place-items:center;font-size:20px}
+#x{top:6%;height:44px}#bar{top:22%;height:48%}#sty{top:74%;height:44px}
+#knob{position:absolute;left:4px;right:4px;height:8px;margin-top:-4px;background:#fff}
+.h{position:absolute;width:16px;height:16px;margin:-8px;border:2px solid #fff;border-radius:50%;display:none}
+.l{position:absolute;left:3%;width:96px;height:40px;background:#fff3;border:1px solid #fff8;border-radius:4px;display:grid;place-items:center;cursor:pointer}
+.l.on{background:#dde6ff;color:#000}.u{cursor:pointer}
+label{display:inline-block;margin:4px 10px}
+#start{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 24px}
+</style>
+<div id="stage"><video id="v" muted playsinline></video><canvas id="c"></canvas>
+<div class="u" id="x">✕</div><div class="u" id="bar"><div id="knob"></div></div><div class="u" id="sty">◐</div>
+<div class="l" id="brain" style="top:6%">Brain</div><div class="l" id="muscles" style="top:18%">Muscles</div><div class="l" id="eyes" style="top:30%">Eyes</div><div class="l" id="dir" style="top:46%">Cut: front</div>
+<div class="h" id="h0"></div><div class="h" id="h1"></div><button id="start">Start camera</button></div>
+<div><label>Size <input id="size" type="range" min=".8" max="1.3" step=".01" value="1"></label><label>Up / down <input id="dy" type="range" min="-4" max="4" step=".1" value="0"></label><label>Forward / back <input id="dz" type="range" min="-5" max="5" step=".1" value="0"></label><label>Layer strength <input id="op" type="range" min=".2" max="2" step=".1" value="1"></label><button id="snap">Save photo</button></div>
+<p id="msg">Pinch the skull to pull it off your face.</p>
+<p>Skull: BodyParts3D, © DBCLS, CC BY 4.0. MRI: chris_t1 by Chris Rorden, CC BY-NC 4.0 (non-commercial). Two different people, fitted approximately. Not for clinical use.</p>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+const $=id=>document.getElementById(id), V=THREE.Vector3;
+const R=new THREE.WebGLRenderer({canvas:$("c"),alpha:true,antialias:true,preserveDrawingBuffer:true});
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(63,4/3,1,500);
+const obj=new THREE.Group(), inner=new THREE.Group();obj.add(inner);scene.add(obj);
+const get=async(u,t)=>{const r=await fetch(u);if(!r.ok)throw new Error(u+" missing");return r[t]()};
+const [S,buf,dim,vox]=await Promise.all([get("skull.json","json"),get("skull.bin","arrayBuffer"),get("mri.json","json"),get("mri.bin","arrayBuffer")]);
+const cut={value:1}, style={value:0}, axis={value:new V(0,0,1)}, op={value:1};
+let ax=2;
+const mat=(r,g,b)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{cut,axis,op,col:{value:new V(r,g,b)}},
+ vertexShader:"uniform vec3 axis;varying vec3 n,p;varying float z;void main(){z=dot(position,axis);vec4 m=modelViewMatrix*vec4(position,1.);p=m.xyz;n=normalMatrix*normal;gl_Position=projectionMatrix*m;}",
+ fragmentShader:"uniform float cut,op;uniform vec3 col;varying vec3 n,p;varying float z;void main(){if(z>cut)discard;float e=1.-abs(dot(normalize(n),normalize(-p)));gl_FragColor=vec4(col,(.04+.42*e*e)*op);}"});
+const xray=mat(.85,.88,1.);
+for(const [po,pn,io,c] of S){const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(buf,po,pn),3));g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf,io,c),1));g.computeVertexNormals();inner.add(new THREE.Mesh(g,xray))}
+const box=new THREE.Box3().setFromObject(inner), C=box.getCenter(new V()), size=box.getSize(new V());
+const tex=new THREE.Data3DTexture(new Uint8Array(vox),dim[0],dim[1],dim[2]);
+tex.format=THREE.RedFormat;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.unpackAlignment=1;tex.needsUpdate=true;
+const [HJ,HB]=await Promise.all([get("head.json","json"),get("head.bin","arrayBuffer")]);
+const layers={};
+for(const [k,rgb] of [["brain",[.95,.45,.5]],["muscles",[.8,.2,.15]],["eyes",[.5,.85,1]]]){
+  const [po,pn,io,c]=HJ[k],g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(HB,po,pn),3));g.setIndex(new THREE.BufferAttribute(new Uint32Array(HB,io,c),1));g.computeVertexNormals();
+  layers[k]=new THREE.Mesh(g,mat(...rgb));layers[k].visible=false;inner.add(layers[k]);
+}
+const lo=C.clone().addScaledVector(size,-.55), span=size.clone().multiplyScalar(1.1);
+const slices=[0,1,2].map(i=>{
+  const g=new THREE.PlaneGeometry(i===0?span.z:span.x,i===1?span.z:span.y);
+  if(i===0)g.rotateY(Math.PI/2);if(i===1)g.rotateX(-Math.PI/2);g.translate(C.x,C.y,C.z);
+  const m=new THREE.Mesh(g,new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,side:THREE.DoubleSide,transparent:true,uniforms:{t:{value:tex},style,lo:{value:lo},span:{value:span},off:{value:new V()}},
+  vertexShader:"out vec3 q;uniform vec3 off;void main(){q=position+off;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:`precision highp sampler3D;uniform sampler3D t;uniform vec3 lo,span;uniform float style;in vec3 q;out vec4 o;
+  void main(){vec3 u=(q-lo)/span;float a=texture(t,vec3(1.-u.x,u.z,u.y)).r;if(a<.08)discard;
+  vec3 col=vec3(a);if(style>.5)col=mix(vec3(.25,.05,.03),vec3(1.,.72,.55),a);if(style>1.5)col=clamp(vec3(a*3.,a*3.-1.,a*3.-2.),0.,1.);o=vec4(col,.97);}`}));
+  inner.add(m);return m});
+const frame=new THREE.Box3Helper(box,0xffffff), grid=new THREE.GridHelper(size.x*1.4,10,0x888888,0x555555);
+grid.position.set(C.x,box.min.y,C.z);inner.add(frame,grid);
+const S0=106;inner.scale.setScalar(S0);inner.position.copy(C).multiplyScalar(-S0);
+let depth=1, held=false, zoom=1, face=new THREE.Matrix4().makeTranslation(0,0,-45), seen=false, active=false;
+const pos=new V(0,0,-40), rot=new THREE.Quaternion();
+function setDepth(d){depth=THREE.MathUtils.clamp(d,0,1)}
+const facePose=()=>{const k=+$("size").value,s=S0*k;return face.clone().multiply(new THREE.Matrix4().makeTranslation(C.x*s,2.6-1.596*s+C.y*s+ +$("dy").value,3-.052*s+C.z*s+ +$("dz").value)).multiply(new THREE.Matrix4().makeScale(k,k,k))};
+const toWorld=(x,y)=>{const h=Math.tan(cam.fov*Math.PI/360)*40;return new V((1-x*2)*h*cam.aspect,(1-y*2)*h,-40)}; // x,y are on-screen fractions
+const onScreen=p=>{const q=p.clone().project(cam);return [(1-q.x)/2,(1-q.y)/2]};
+const H=[{on:false},{on:false}];
+const hit=(id,x,y)=>{const a=$(id).getBoundingClientRect(),b=$("stage").getBoundingClientRect();const px=b.left+x*b.width,py=b.top+y*b.height;return px>a.left-20&&px<a.right+20&&py>a.top-10&&py<a.bottom+10};
+const NAMES=["side","top","front"];
+function press(id){
+  if(id==="x")reset();else if(id==="sty")style.value=(style.value+1)%3;
+  else if(id==="dir"){ax=(ax+2)%3;axis.value.set(0,0,0).setComponent(ax,1);setDepth(.55);$("dir").textContent="Cut: "+NAMES[ax]}
+  else{layers[id].visible=!layers[id].visible;$(id).classList.toggle("on",layers[id].visible)}
+}
+const BTN=["x","sty","dir","brain","muscles","eyes"];
+for(const id of BTN)$(id).onclick=()=>press(id);
+function reset(){held=false;zoom=1;setDepth(1);style.value=0;H.forEach(h=>h.role=null)}
+function gesture(hands){
+  hands=[...hands].sort((a,b)=>b[0].x-a[0].x).slice(0,2); // left to right on screen
+  H.forEach((h,i)=>{
+    const l=hands[i],dot=$("h"+i);
+    if(!l){h.on=false;h.role=null;dot.style.display="none";return}
+    const d=(a,b)=>Math.hypot(l[a].x-l[b].x,(l[a].y-l[b].y)*.75), r=d(4,8)/(d(0,9)||1), was=h.on;
+    h.on=was?r<.5:r<.3;
+    h.x=1-(l[4].x+l[8].x)/2;h.y=(l[4].y+l[8].y)/2;
+    // hand tilt, roll and turn drive the held head
+    h.q=new THREE.Quaternion().setFromEuler(new THREE.Euler((l[9].z-l[0].z)*5,(l[17].z-l[5].z)*9,Math.atan2(l[9].x-l[0].x,l[0].y-l[9].y)));
+    dot.style.display="block";dot.style.left=h.x*100+"%";dot.style.top=h.y*100+"%";dot.style.background=h.on?"#fff":"transparent";
+    if(!h.on){
+      if(was&&h.role==="grab"){const [fx,fy]=onScreen(new V().setFromMatrixPosition(facePose()));if(seen&&Math.hypot(h.x-fx,h.y-fy)<.14)held=false}
+      h.role=null;return;
+    }
+    if(!was){
+      const [ox,oy]=onScreen(obj.position);
+      const b=BTN.find(id=>hit(id,h.x,h.y));
+      if(b)press(b);
+      else if(hit("bar",h.x,h.y))h.role="bar";
+      else if(!H.some(o=>o!==h&&o.role==="grab")&&Math.hypot(h.x-ox,h.y-oy)<.25){h.role="grab";held=true;rot.copy(obj.quaternion);h.q0=h.q.clone().invert();h.r0=rot.clone();h.off=obj.position.clone().sub(toWorld(h.x,h.y));pos.copy(obj.position)}
+      else if(held){h.role="cut";h.sx=h.x;h.d0=depth}
+    }
+    if(h.role==="bar"){const b=$("bar").getBoundingClientRect(),s=$("stage").getBoundingClientRect();setDepth((h.y*s.height+s.top-b.top)/b.height)}
+    if(h.role==="cut")setDepth(h.d0+(h.x-h.sx)*2.5);
+    if(h.role==="grab"){h.off.multiplyScalar(.85);pos.copy(toWorld(h.x,h.y)).add(h.off);rot.copy(h.q).multiply(h.q0).multiply(h.r0)}
+  });
+  // two hands pinching with one on the head, far from the controls: spread to zoom
+  const g=H.find(h=>h.role==="grab"), o=H.find(h=>h!==g&&h.on&&h.role==="cut");
+  if(g&&o&&Math.abs(o.y-g.y)<.12){const d=Math.abs(o.x-g.x);if(o.z0)zoom=THREE.MathUtils.clamp(o.z0*d/o.d,.6,2.2);else{o.z0=zoom;o.d=d||.1}setDepth(o.d0)}else H.forEach(h=>h.z0=0);
+}
+window.__g=gesture;window.__s=()=>({held,depth,zoom,style:style.value,x:obj.position.x});
+function render(){
+  const tp=new V(),tq=new THREE.Quaternion(),ts=new V();
+  if(held){tp.copy(pos);tq.copy(rot);ts.setScalar(.85*zoom)}else facePose().decompose(tp,tq,ts);
+  obj.position.lerp(tp,.4);obj.quaternion.slerp(tq,.4);obj.scale.lerp(ts,.3);
+  obj.visible=held||seen;
+  cut.value=box.min.getComponent(ax)+depth*size.getComponent(ax)*1.001;op.value=+$("op").value;
+  slices.forEach((m,i)=>{m.visible=i===ax&&depth<.99;if(i===ax){m.position.set(0,0,0).setComponent(ax,cut.value-C.getComponent(ax));m.material.uniforms.off.value.copy(m.position)}});
+  frame.visible=grid.visible=held;
+  $("knob").style.top=depth*100+"%";$("msg").textContent=held?"Holding. Other hand: pinch and move sideways to slice. Release on your face to put it back.":"Pinch the skull to pull it off your face.";
+  R.render(scene,cam);
+}
+function fit(w,h){$("stage").style.aspectRatio=w+"/"+h;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+$("start").onclick=async()=>{
+  $("start").textContent="Loading…";
+  try{
+    const v=$("v");v.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720}});await v.play();fit(v.videoWidth,v.videoHeight);
+    const T="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",M="https://storage.googleapis.com/mediapipe-models/";
+    const P=await import(T+"/vision_bundle.mjs"),f=await P.FilesetResolver.forVisionTasks(T+"/wasm");
+    const F=await P.FaceLandmarker.createFromOptions(f,{runningMode:"VIDEO",outputFacialTransformationMatrixes:true,baseOptions:{modelAssetPath:M+"face_landmarker/face_landmarker/float16/1/face_landmarker.task"}});
+    const Hd=await P.HandLandmarker.createFromOptions(f,{runningMode:"VIDEO",numHands:2,baseOptions:{modelAssetPath:M+"hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"}});
+    $("start").remove();let last=-1;
+    R.setAnimationLoop(()=>{
+      if(v.currentTime!==last){last=v.currentTime;const t=performance.now(),m=F.detectForVideo(v,t).facialTransformationMatrixes[0];
+        seen=!!m;if(m)face.fromArray(m.data);gesture(Hd.detectForVideo(v,t).landmarks)}
+      render();
+    });
+  }catch(e){$("msg").textContent="Could not start: "+e.message;$("start").textContent="Retry"}
+};
+fit(1280,720);
+$("snap").onclick=()=>{const c=document.createElement("canvas"),v=$("v");c.width=$("c").width;c.height=$("c").height;const g=c.getContext("2d");g.translate(c.width,0);g.scale(-1,1);if(v.videoWidth)g.drawImage(v,0,0,c.width,c.height);R.render(scene,cam);g.drawImage($("c"),0,0);const a=document.createElement("a");a.download="xray.png";a.href=c.toDataURL();a.click()};
+if(location.hash==="#preview"){seen=true;$("start").remove();window.__r=render;for(let i=0;i<30;i++)render()}
+</script></html>

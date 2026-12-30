@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11171c">
+  <title>MRI / CT · Head Anatomy Learning</title>
+  <style>
+    :root{color-scheme:dark;--bg:#11171c;--panel:#1a2229;--panel-raised:#202a32;--line:#303b45;--text:#e8edf0;--muted:#a8b4bd;--accent:#9ccbe3;--error:#f0ad9f}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    a{color:inherit}
+    .topbar{min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px clamp(16px,3vw,34px);border-bottom:1px solid var(--line);background:#151c22}
+    .brand{color:var(--text);font-weight:650;letter-spacing:.01em;text-decoration:none}
+    nav{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:9px;background:#10161b}
+    nav a,nav button{border:0;border-radius:6px;padding:7px 11px;background:transparent;color:var(--muted);font:inherit;text-decoration:none;white-space:nowrap}
+    nav a[aria-current=page]{background:var(--accent);color:#10171c;font-weight:650}
+    nav button:disabled{opacity:.45}
+    main{max-width:1600px;margin:0 auto;padding:clamp(14px,2vw,24px)}
+    .intro{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:16px}
+    h1{font-size:clamp(21px,2vw,28px);line-height:1.2;margin:0 0 5px}
+    .intro p{margin:0;color:var(--muted)}
+    .status{display:flex;align-items:center;gap:9px;color:var(--muted);white-space:nowrap}
+    .status:before{content:"";width:8px;height:8px;border-radius:50%;background:#a6b2ba}
+    .status[data-state=ready]:before{background:#93bca6}
+    .status[data-state=error]:before{background:var(--error)}
+    .workspace{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:16px;align-items:stretch}
+    aside,.scan-panel{border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+    aside{padding:18px;display:flex;flex-direction:column;gap:18px}
+    .control-group{border-bottom:1px solid var(--line);padding-bottom:16px}
+    .control-group:last-child{border-bottom:0;padding-bottom:0}
+    h2{font-size:14px;margin:0 0 10px;font-weight:650}
+    .help,.source,.disclaimer{margin:0;color:var(--muted);font-size:12px}
+    .control-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 5px}
+    output{font-variant-numeric:tabular-nums;color:var(--text)}
+    input[type=range]{width:100%;accent-color:var(--accent)}
+    button{border:1px solid #53636f;border-radius:7px;background:var(--panel-raised);color:var(--text);padding:8px 11px;font:inherit;cursor:pointer}
+    button:hover:not(:disabled){border-color:var(--accent)}
+    button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    #measurementButton[aria-pressed=true]{background:#2b414e;border-color:var(--accent)}
+    .scan-panel{position:relative;min-width:0;min-height:min(72vh,820px);overflow:hidden;background:#0e1419}
+    #mriCanvas{display:block;width:100%;height:100%;min-height:min(72vh,820px);touch-action:none}
+    .view-captions{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;pointer-events:none}
+    .view-caption{padding:10px 12px;color:#e2eaf0;font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 1px 4px #000}
+    .load-error{margin:0;padding:10px;border:1px solid #744e47;border-radius:7px;background:#392925;color:#ffe2da;font-size:12px;overflow-wrap:anywhere}
+    .notice{padding:12px;border:1px solid var(--line);border-radius:8px;background:#151d23}
+    .notice strong{display:block;margin-bottom:4px}
+    .notice p{margin:0;color:var(--muted);font-size:12px}
+    .notice a{color:var(--accent)}
+    .credit{color:var(--text)}
+    #measurementResult{display:block;margin-top:7px;color:var(--text)}
+    @media(max-width:850px){.workspace{grid-template-columns:1fr}.scan-panel,#mriCanvas{min-height:62vw;max-height:72vh}.scan-panel{order:1}aside{order:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.control-group{border-bottom:0;padding:0}.control-group:last-child{grid-column:1/-1}}
+    @media(max-width:560px){.topbar{align-items:flex-start;flex-direction:column}.topbar nav{width:100%;justify-content:space-between}.topbar nav a,.topbar nav button{padding:7px 8px;font-size:12px}.intro{align-items:flex-start;flex-direction:column}.workspace{gap:10px}.scan-panel,#mriCanvas{min-height:92vw;max-height:68vh}aside{padding:14px;grid-template-columns:1fr}.control-group,.control-group:last-child{grid-column:auto}}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Head Anatomy Learning home">Head Anatomy Learning</a>
+    <nav aria-label="Main navigation">
+      <a href="viewer.html">Explore</a>
+      <a href="mri.html" aria-current="page">MRI / CT</a>
+      <a href="cases.html">Cases</a>
+      <a href="surgery.html">Surgery</a>
+      <a href="cases.html#report">Report</a>
+    </nav>
+  </header>
+  <main>
+    <section class="intro">
+      <div>
+        <h1>MRI / CT</h1>
+        <p>Four linked views of an openly licensed teaching MRI volume.</p>
+      </div>
+      <div id="status" class="status" role="status" aria-live="polite" data-state="loading">Preparing viewer</div>
+    </section>
+    <div class="workspace">
+      <aside aria-label="Imaging controls and source information">
+        <section class="control-group" aria-labelledby="crosshairTitle">
+          <h2 id="crosshairTitle">Linked views</h2>
+          <p class="help">Move the crosshair in any slice to inspect the same location in the axial, coronal, and sagittal views. The 3D volume render is shown alongside them.</p>
+        </section>
+        <section class="control-group" aria-labelledby="windowLevelTitle">
+          <h2 id="windowLevelTitle">Window / level</h2>
+          <label class="control-row" for="windowWidth">Window <output id="windowWidthValue">—</output></label>
+          <input id="windowWidth" type="range" aria-label="Window width" disabled>
+          <label class="control-row" for="windowLevel">Level <output id="windowLevelValue">—</output></label>
+          <input id="windowLevel" type="range" aria-label="Window level" disabled>
+          <div class="control-row">
+            <p id="windowLevelStatus" class="help">Waiting for volume intensity range.</p>
+            <button id="resetWindowLevel" type="button" disabled>Reset</button>
+          </div>
+          <p class="help">Intensity values are from the volume and are not calibrated clinical measurements.</p>
+        </section>
+        <section class="control-group" aria-labelledby="measureTitle">
+          <h2 id="measureTitle">Distance measurement</h2>
+          <button id="measurementButton" type="button" aria-pressed="false" disabled>Enable measure</button>
+          <p id="measurementHelp" class="help" style="margin-top:8px">Turn on the tool, then right-drag within one image slice.</p>
+          <output id="measurementResult" class="help" role="status" aria-live="polite">Measurement tool is off.</output>
+        </section>
+        <section class="control-group notice" aria-label="Dataset attribution and limitation">
+          <strong>Teaching volume · MRI</strong>
+          <p class="source">Chris Rorden T1 MRI, distributed via <a href="https://github.com/niivue/niivue-demo-images" target="_blank" rel="noopener noreferrer">Niivue demo images</a>. Attribution: Chris Rorden. <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>; non-commercial use only.</p>
+          <p class="disclaimer" style="margin-top:9px">This is a real teaching dataset. It is not the person represented by the reference anatomy model and is not registered to that model. Educational use only; not for clinical use.</p>
+        </section>
+        <section class="control-group">
+          <h2>CT</h2>
+          <p class="help">Not yet verified. No CT volume is included.</p>
+        </section>
+        <p id="loadError" class="load-error" role="alert" hidden></p>
+      </aside>
+      <section class="scan-panel" aria-label="MRI multiplanar viewer">
+        <canvas id="mriCanvas" aria-label="Axial, coronal, sagittal, and 3D MRI views"></canvas>
+        <div class="view-captions" aria-hidden="true">
+          <span class="view-caption">Coronal</span>
+          <span class="view-caption">Sagittal</span>
+          <span class="view-caption">Axial</span>
+          <span class="view-caption">3D volume</span>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module">
+    import { loadVolume, resetWindowLevel, setMeasurement, updateWindowLevel } from "./volume-runtime.js?v=3.2";
+    const byId = (id) => document.getElementById(id);
+    byId("windowWidth").addEventListener("input", () => {
+      byId("windowWidthValue").textContent = Math.round(Number(byId("windowWidth").value)).toLocaleString();
+      updateWindowLevel();
+    });
+    byId("windowLevel").addEventListener("input", () => {
+      byId("windowLevelValue").textContent = Math.round(Number(byId("windowLevel").value)).toLocaleString();
+      updateWindowLevel();
+    });
+    byId("resetWindowLevel").addEventListener("click", resetWindowLevel);
+    byId("measurementButton").addEventListener("click", (event) => {
+      setMeasurement(event.currentTarget.getAttribute("aria-pressed") !== "true");
+    });
+    loadVolume().catch((error) => console.error("MRI viewer initialization failed:", error));
+  </script>
+</body>
+</html>
