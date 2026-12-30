@@ -36,24 +36,13 @@ volume.
 - **Report** (`cases.html#report`): a printable summary of answers, score, and
   optional reflection notes. Answers and notes remain in the current page and
   are not uploaded or persisted.
-- **Surgery** (`surgery.html`): an educational surgery simulation game with five
-  fictional brain-disease cases (parasagittal meningioma, anterior communicating
-  artery aneurysm, acute subdural hematoma, hydrocephalus, and brain abscess).
-  Each case runs briefing → imaging quiz → locate the anatomy in the 3D head →
-  step-by-step operation with an instrument tray and a simulated patient
-  stability monitor → scored debrief with cited learning points. Lesions and
-  instruments are synthetic overlays on the BodyParts3D anatomy; the steps are
-  simplified game mechanics, not surgical technique. Scores stay in the page
-  and are not uploaded or persisted.
 
 ## Credits, licensing, and limitations
 
 - Head reference anatomy: BodyParts3D, © The Database Center for Life
   Science, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Curated brain facts link to their specific TeachMeAnatomy source on each
-  field; source pages are linked rather than reproduced. The Surgery debrief
-  links to the TeachMeAnatomy Meninges, Brain Ventricles, CNS Arterial Supply,
-  and Cerebrum pages, and to the published meningioma case report.
+  field; source pages are linked rather than reproduced.
 - Case history, examination, imaging, operation summary, and the original CT
   figure are attributed to Reier et al. (2023), *Cureus* 15(10):e46863,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The case report
