@@ -238,6 +238,8 @@
     import { createGear, tissue, beat } from "./surgery-gear.js";
     import { createScope } from "./surgery-scope.js";
     import { createFx } from "./surgery-fx.js";
+    import { createPatient } from "./surgery-patient.js";
+    import { createChart } from "./surgery-chart.js";
 
     const $ = (id) => document.getElementById(id);
     const stage = $("stage");
@@ -545,6 +547,7 @@
         group.visible = name === "Brain" || name === "Skull and bones";
       }
       S.c = c; S.step = 0; S.armed = null;
+      patient.show();
       S.stability = 100; S.penalty = 0; S.mistakes = []; S.attempts = [];
       S.hold = { on: false, auto: false, p: 0 };
       S.locateMisses = 0; S.coagDone = false; S.duraFade = false;
@@ -625,6 +628,7 @@
 
     function startLocate() {
       S.phase = "locate";
+      patient.hide();
       $("hudPhase").textContent = "Locate";
       $("briefBox").hidden = true;
       $("locateBox").hidden = false;
@@ -692,6 +696,12 @@
       renderToolTray();
       renderStep();
       frameLesion();
+      patient.open(() => {
+        const opening = ["incision", "flap", "dura"];
+        while (S.c.steps[S.step] && opening.includes(S.c.steps[S.step].effect)) { applyEffect(S.c.steps[S.step].effect); S.step++; }
+        renderStep();
+        frameLesion();
+      });
     }
 
     function renderToolTray() {
@@ -846,6 +856,7 @@
     $("abortButton").addEventListener("click", goLobby);
     function goLobby() {
       S.phase = "lobby";
+      patient.hide();
       clearOverlays();
       for (const mesh of meshes) { mesh.visible = true; setOpacity(mesh, 1); mesh.material.emissive.set(0); mesh.scale.setScalar(1); mesh.position.set(0, 0, 0); }
       for (const [name, group] of Object.entries(groups)) group.visible = name === "Brain" || name === "Skull and bones";
@@ -855,6 +866,7 @@
     }
 
     function finishCase() {
+      if (!patient.closed) return patient.close(finishCase);
       S.phase = "debrief";
       const score = Math.max(0, 100 - S.penalty);
       const stars = score >= 90 ? 3 : score >= 70 ? 2 : score >= 40 ? 1 : 0;
@@ -1010,6 +1022,9 @@
     resize();
 
     let last = performance.now();
+    renderer.localClippingEnabled = true;
+    const patient = createPatient({ root, stage });
+    createChart({ S });
     const gear = createGear({ scene, camera, renderer, stage, S, meshes });
     const scope = createScope({ camera, renderer, stage, S, beat });
     const fx = createFx({ scene, camera, renderer, stage, S, meshes });
