@@ -17,8 +17,9 @@ label{display:inline-block;margin:4px 10px}
 <div id="stage"><video id="v" muted playsinline></video><canvas id="c"></canvas>
 <div class="u" id="x">✕</div><div class="u" id="bar"><div id="knob"></div></div><div class="u" id="sty">◐</div>
 <div class="l" id="brain" style="top:6%">Brain</div><div class="l" id="muscles" style="top:18%">Muscles</div><div class="l" id="eyes" style="top:30%">Eyes</div><div class="l" id="dir" style="top:46%">Cut: front</div>
-<div class="h" id="h0"></div><div class="h" id="h1"></div><button id="start">Start camera</button></div>
-<div><label>Size <input id="size" type="range" min=".8" max="1.3" step=".01" value="1"></label><label>Up / down <input id="dy" type="range" min="-4" max="4" step=".1" value="0"></label><label>Forward / back <input id="dz" type="range" min="-5" max="5" step=".1" value="0"></label><label>Layer strength <input id="op" type="range" min=".2" max="2" step=".1" value="1"></label><button id="snap">Save photo</button></div>
+<div class="h" id="h0"></div><div class="h" id="h1"></div><canvas id="names" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform:none"></canvas>
+<button id="start">Start camera</button></div>
+<div><label>Size <input id="size" type="range" min=".8" max="1.3" step=".01" value="1"></label><label>Up / down <input id="dy" type="range" min="-4" max="4" step=".1" value="0"></label><label>Forward / back <input id="dz" type="range" min="-5" max="5" step=".1" value="0"></label><label>Layer strength <input id="op" type="range" min=".2" max="2" step=".1" value="1"></label><label><input id="showNames" type="checkbox" checked> Part names</label><button id="snap">Save photo</button></div>
 <p id="msg">Pinch the skull to pull it off your face.</p>
 <p>Skull: BodyParts3D, © DBCLS, CC BY 4.0. MRI: chris_t1 by Chris Rorden, CC BY-NC 4.0 (non-commercial). Two different people, fitted approximately. Not for clinical use.</p>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
@@ -108,6 +109,27 @@ function gesture(hands){
   if(g&&o&&Math.abs(o.y-g.y)<.12){const d=Math.abs(o.x-g.x);if(o.z0)zoom=THREE.MathUtils.clamp(o.z0*d/o.d,.6,2.2);else{o.z0=zoom;o.d=d||.1}setDepth(o.d0)}else H.forEach(h=>h.z0=0);
 }
 window.__g=gesture;window.__s=()=>({held,depth,zoom,style:style.value,x:obj.position.x});
+const LB=await get("labels.json","json");
+function drawNames(){
+  const c=$("names"),w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1,g=c.getContext("2d");
+  c.width=w*d;c.height=h*d;g.scale(d,d);
+  if(!$("showNames").checked||!obj.visible)return;
+  const k=["brain","muscles","eyes"].find(k=>layers[k].visible)||"bones";
+  scene.updateMatrixWorld();cam.updateMatrixWorld();
+  const pts=Object.entries(LB[k]||{}).map(([n,p])=>{const [x,y]=onScreen(new V(...p).applyMatrix4(inner.matrixWorld));return {n,x:x*w,y:y*h,cut:p[ax]>cut.value}}).filter(p=>!p.cut).sort((a,b)=>a.x-b.x);
+  const half=Math.ceil(pts.length/2);
+  [pts.slice(0,half),pts.slice(half)].forEach((col,side)=>{
+    col.sort((a,b)=>a.y-b.y);
+    const gap=Math.min(22,(h-12)/Math.max(col.length,1)),top=(h-gap*col.length)/2,fs=Math.max(8,Math.min(13,gap-3));
+    g.font="600 "+fs+"px system-ui,sans-serif";g.textBaseline="middle";g.textAlign=side?"right":"left";
+    col.forEach((p,i)=>{
+      const y=top+gap*(i+.5),x=side?w*.97-56:w*.03+104,tw=g.measureText(p.n).width,end=side?x-tw-4:x+tw+4;
+      g.fillStyle="#000b";g.fillRect(side?end:x-4,y-fs*.7,tw+8,fs*1.4);
+      g.strokeStyle="#9fd8ff99";g.beginPath();g.moveTo(end,y);g.lineTo(p.x,p.y);g.stroke();
+      g.fillStyle="#9fd8ff";g.fillRect(p.x-2,p.y-2,4,4);g.fillStyle="#fff";g.fillText(p.n,x,y);
+    });
+  });
+}
 function render(){
   const tp=new V(),tq=new THREE.Quaternion(),ts=new V();
   if(held){tp.copy(pos);tq.copy(rot);ts.setScalar(.85*zoom)}else facePose().decompose(tp,tq,ts);
@@ -117,7 +139,7 @@ function render(){
   slices.forEach((m,i)=>{m.visible=i===ax&&depth<.99;if(i===ax){m.position.set(0,0,0).setComponent(ax,cut.value-C.getComponent(ax));m.material.uniforms.off.value.copy(m.position)}});
   frame.visible=grid.visible=held;
   $("knob").style.top=depth*100+"%";$("msg").textContent=held?"Holding. Other hand: pinch and move sideways to slice. Release on your face to put it back.":"Pinch the skull to pull it off your face.";
-  R.render(scene,cam);
+  R.render(scene,cam);drawNames();
 }
 function fit(w,h){$("stage").style.aspectRatio=w+"/"+h;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 $("start").onclick=async()=>{
@@ -137,6 +159,6 @@ $("start").onclick=async()=>{
   }catch(e){$("msg").textContent="Could not start: "+e.message;$("start").textContent="Retry"}
 };
 fit(1280,720);
-$("snap").onclick=()=>{const c=document.createElement("canvas"),v=$("v");c.width=$("c").width;c.height=$("c").height;const g=c.getContext("2d");g.translate(c.width,0);g.scale(-1,1);if(v.videoWidth)g.drawImage(v,0,0,c.width,c.height);R.render(scene,cam);g.drawImage($("c"),0,0);const a=document.createElement("a");a.download="xray.png";a.href=c.toDataURL();a.click()};
+$("snap").onclick=()=>{const c=document.createElement("canvas"),v=$("v");c.width=$("c").width;c.height=$("c").height;const g=c.getContext("2d");g.translate(c.width,0);g.scale(-1,1);if(v.videoWidth)g.drawImage(v,0,0,c.width,c.height);R.render(scene,cam);g.drawImage($("c"),0,0);g.setTransform(1,0,0,1,0,0);g.drawImage($("names"),0,0,c.width,c.height);const a=document.createElement("a");a.download="xray.png";a.href=c.toDataURL();a.click()};
 if(location.hash==="#preview"){seen=true;$("start").remove();window.__r=render;for(let i=0;i<30;i++)render()}
 </script></html>

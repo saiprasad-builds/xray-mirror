@@ -235,6 +235,7 @@
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
     import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     import { cases, tools, toolIcons } from "./surgery-cases.js";
+    import { createGear, tissue } from "./surgery-gear.js";
 
     const $ = (id) => document.getElementById(id);
     const stage = $("stage");
@@ -325,7 +326,7 @@
         geometry.computeVertexNormals();
         const color = new THREE.Color(colors[group]);
         if (group === "Brain") color.offsetHSL((name.length % 7 - 3) * 0.012, 0, (name.length % 5 - 2) * 0.025);
-        const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.65, side: THREE.DoubleSide }));
+        const mesh = new THREE.Mesh(geometry, tissue(group, color));
         mesh.name = name;
         mesh.userData = { group, fma };
         groups[group].add(mesh);
@@ -1007,7 +1008,9 @@
     resize();
 
     let last = performance.now();
+    const gear = createGear({ scene, camera, renderer, stage, S, meshes });
     renderer.setAnimationLoop((now) => {
+      gear.update(now);
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       controls.update();
