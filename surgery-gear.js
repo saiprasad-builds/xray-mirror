@@ -1,21 +1,24 @@
 import * as THREE from "three";
 
 // Realistic surface per tissue: wet sheen on brain and vessels, grain on bone.
+export const beat = { value: 0 };
+
 export function tissue(group, color) {
   const wet = ["Brain", "Arteries", "Eyes", "Muscles"].includes(group);
   const m = new THREE.MeshPhysicalMaterial({ color, side: THREE.DoubleSide,
     roughness: wet ? 0.42 : 0.7, clearcoat: wet ? 0.7 : 0.05, clearcoatRoughness: 0.25 });
   const grain = group === "Skull and bones" ? "0.22" : "0.14";
   m.onBeforeCompile = (s) => {
-    s.vertexShader = "varying vec3 vP;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = position * 900.0;");
+    s.uniforms.beat = beat;
+    s.vertexShader = "uniform float beat;\nvarying vec3 vP;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = position * 900.0;" + (group === "Arteries" ? "\ntransformed += normal * beat * 0.00045;" : ""));
     s.fragmentShader = `varying vec3 vP;
       float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
       float nz(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
         return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
           mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
-      ` + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.rgb *= 1.0 + ${grain} * (nz(vP) + 0.5 * nz(vP * 3.0) - 0.75);`);
+      ` + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.rgb *= 1.0 + ${grain} * (nz(vP) + 0.5 * nz(vP * 3.0) - 0.75);` + (group === "Brain" ? `\nfloat vein = 1.0 - smoothstep(0.008, 0.03, abs(nz(vP * 0.45) - 0.5));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.28, 0.015, 0.02), vein * 0.75);` : ""));
   };
-  m.customProgramCacheKey = () => "tissue" + grain;
+  m.customProgramCacheKey = () => "tissue" + group;
   return m;
 }
 

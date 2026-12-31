@@ -235,7 +235,9 @@
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
     import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     import { cases, tools, toolIcons } from "./surgery-cases.js";
-    import { createGear, tissue } from "./surgery-gear.js";
+    import { createGear, tissue, beat } from "./surgery-gear.js";
+    import { createScope } from "./surgery-scope.js";
+    import { createFx } from "./surgery-fx.js";
 
     const $ = (id) => document.getElementById(id);
     const stage = $("stage");
@@ -1009,8 +1011,12 @@
 
     let last = performance.now();
     const gear = createGear({ scene, camera, renderer, stage, S, meshes });
+    const scope = createScope({ camera, renderer, stage, S, beat });
+    const fx = createFx({ scene, camera, renderer, stage, S, meshes });
     renderer.setAnimationLoop((now) => {
+      fx.update(now);
       gear.update(now);
+      scope.update(now);
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       controls.update();

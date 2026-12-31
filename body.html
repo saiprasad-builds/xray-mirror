@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Human body: layer by layer</title>
+<style>
+body{margin:0;overflow:hidden;background:#0b1216;color:#eee;font:14px system-ui,sans-serif}
+#panel{position:fixed;left:10px;right:10px;bottom:10px;max-width:460px;padding:12px;border-radius:10px;background:#000c}
+button,a{font:inherit;color:#eee}button{padding:8px 14px;margin-right:6px;border:1px solid #567;border-radius:6px;background:#1a2a33}
+#home{position:fixed;left:10px;top:10px}#part{position:fixed;right:10px;top:10px;padding:6px 10px;background:#000c;border-radius:6px}
+</style>
+<a id="home" href="index.html">← Home</a><div id="part">Tap any part to see its name</div>
+<div id="panel"><b id="title">Loading…</b><p id="text"></p><button id="prev">Back</button><button id="next">Next layer</button>
+<label style="display:block;margin-top:8px">Cut <input id="cut" type="range" min="-10" max="10" step="0.1" value="10"></label>
+<small>BodyParts3D, © DBCLS, CC BY 4.0. Educational only.</small></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { tissue } from "./surgery-gear.js";
+const $=id=>document.getElementById(id);
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);
+R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.85;R.localClippingEnabled=true;document.body.append(R.domElement);
+const scene=new THREE.Scene();scene.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment()).texture;
+const cam=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.1,2000),controls=new OrbitControls(cam,R.domElement);
+const root=new THREE.Group();root.scale.setScalar(100);root.position.y=-159;scene.add(root);
+const clip=new THREE.Plane(new THREE.Vector3(-1,0,0),10),meshes=[];
+const colors={"Skull and bones":0xe3d6b8,Teeth:0xf4f1e6,Brain:0xc99a94,Nerves:0xe0c35a,Arteries:0xb52a24,Muscles:0x9c3f36,Eyes:0xd9e2e6,Ventricles:0x6fa8c9,"Cartilage and ligaments":0xa9c2bd,"Soft tissue":0xc8807c,Skin:0xc99278};
+function add(name,group,buf,po,pn,io,ic){
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(buf,po,pn),3));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf,io,ic),1));g.computeVertexNormals();
+  const m=new THREE.Mesh(g,tissue(group,colors[group]));m.material.clippingPlanes=group==="Skin"&&name==="Body"?[]:[clip];
+  m.name=name;m.userData.group=group;root.add(m);meshes.push(m);
+}
+const STEPS=[
+ ["1. Full human body","The whole body covered in skin. Drag to rotate, pinch or scroll to zoom.",null],
+ ["2. Head: skin","A closer look at the skin of the head and neck.",null],
+ ["3. Muscles","Head skin removed: facial and chewing muscles over the bone.",["Muscles","Skull and bones","Eyes","Teeth","Cartilage and ligaments","Soft tissue"]],
+ ["4. Skull","Muscles removed: the bones of the skull and neck.",["Skull and bones","Teeth","Cartilage and ligaments"]],
+ ["5. Brain, nerves and vessels","Skull removed: the brain with its arteries and nerves.",["Brain","Arteries","Nerves","Eyes"]],
+ ["6. Deep structures","Outer brain removed: ventricles, arteries and nerves.",["Ventricles","Arteries","Nerves","Eyes"]]];
+let step=0;
+function show(){
+  const [title,text,groups]=STEPS[step];$("title").textContent=title;$("text").textContent=text;
+  for(const m of meshes)m.visible=m.name==="Body"||(m.name==="Head skin"?!groups:!!groups&&groups.includes(m.userData.group));
+  if(step===0){controls.target.set(0,-73,0);cam.position.set(0,-73,330)}
+  else{for(const m of meshes)if(m.name==="Body")m.visible=false;controls.target.set(0,0,0);cam.position.set(30,6,62)}
+  $("prev").disabled=step===0;$("next").disabled=step===STEPS.length-1;$("part").textContent="Tap any part to see its name";
+}
+$("prev").onclick=()=>{step--;show()};$("next").onclick=()=>{step++;show()};
+$("cut").oninput=e=>clip.constant=+e.target.value;
+const ray=new THREE.Raycaster();let down=[0,0];
+R.domElement.onpointerdown=e=>down=[e.clientX,e.clientY];
+R.domElement.onpointerup=e=>{
+  if(Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);
+  const h=ray.intersectObjects(meshes.filter(m=>m.visible)).find(h=>h.object.name==="Body"||clip.distanceToPoint(h.point)>=0);
+  if(h)$("part").textContent=h.object.name;
+};
+addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+const get=async(u,t)=>{const r=await fetch(u);if(!r.ok)throw new Error(u+" missing");return r[t]()};
+try{
+  const [B,bb,P,pb]=await Promise.all([get("body.json","json"),get("body.bin","arrayBuffer"),get("parts.json","json"),get("parts.bin","arrayBuffer")]);
+  add("Head skin","Skin",bb,...B.head);add("Body","Skin",bb,...B.body);
+  for(const [n,g,po,pn,io,ic] of P)add(n,g,pb,po,pn,io,ic);
+  show();
+}catch(e){$("title").textContent="Could not load: "+e.message}
+R.setAnimationLoop(()=>{controls.update();R.render(scene,cam)});
+</script></html>
